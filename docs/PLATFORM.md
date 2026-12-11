@@ -1,5 +1,7 @@
 # HTML / JavaScript setup
 
+Start with [clone-to-run setup](SETUP.md) for installation, app registration and .env values.
+
 A static HTML page and native browser fetch; the Node backend owns SDK clients.
 
 ```sh

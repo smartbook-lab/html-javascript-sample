@@ -1,97 +1,72 @@
 # Smartbook HTML / JavaScript sample
 
-A static HTML page and native browser fetch; the Node backend owns SDK clients.
+Sign in with Smartbook and Pay with SmarteePay using a standalone Node backend. App secrets stay on the server. Public repository: [html-javascript-sample](https://github.com/smartbook-social/html-javascript-sample/tree/develop), default branch `develop`.
 
-This is a standalone repository-ready sample. Its backend installs **@smartbook/auth** and **@smartbook/smarteepay** from npm. Browser/native code contains no app secret. Repository: [html-javascript-sample](https://github.com/smartbook-social/html-javascript-sample). The default development branch is `develop`.
+## Start here: clone to run
 
-## Prerequisites
-
-Node.js 22+ (24 recommended for this workspace), a Smartbook developer account with real SmartARC verification and mandatory 2FA, and two separate **sandbox** apps: a Sign in with Smartbook app with openid/profile scopes and a SmarteePay app with payments:create/payments:read scopes. Add reporting scopes only if your integration needs them. See [platform instructions](docs/PLATFORM.md) for framework/native tools.
-
-## Install and configure
+**[Complete setup guide →](docs/SETUP.md)** — prerequisites, SDK installation before npm publication, two app registrations, a complete annotated `.env`, exact callbacks, platform configuration, run/build commands, smoke tests and troubleshooting.
 
 ```sh
-npm install
-cp .env.example .env
-# Edit .env with your separate auth and SmarteePay app IDs/secrets, exact public origin and a random SESSION_SECRET.
+git clone --branch develop --single-branch https://github.com/smartbook-social/html-javascript-sample.git
+cd html-javascript-sample
+# Continue at docs/SETUP.md, step 3, before running npm install.
 ```
 
-The SDK source is available in [sdk-auth](https://github.com/mjaytech/sdk-auth/tree/develop) and [sdk-smarteepay](https://github.com/mjaytech/sdk-smarteepay/tree/develop). Clone each repository at `develop` and run `npm pack` to generate its tarball. The two SDKs are release candidates and have not been published yet. Before publication, install the packed tarballs instead of the first command:
+Requires Node.js 22+ (24 recommended), npm, a Smartbook developer account with separate console 2FA, and two sandbox apps: one for auth and one for SmarteePay. A current browser; no frontend build tool is needed.
 
-```sh
-npm install --no-save --package-lock=false /absolute/path/dist/smartbook-auth-0.1.0.tgz /absolute/path/dist/smartbook-smarteepay-0.1.0.tgz
-```
+The SDK source repositories are [sdk-auth](https://github.com/mjaytech/sdk-auth/tree/develop) and [sdk-smarteepay](https://github.com/mjaytech/sdk-smarteepay/tree/develop). Until version 0.1.0 is published to npm, use the tarball installation commands in the setup guide. No internal Smartbook server checkout is needed.
 
-Register your `.env` PUBLIC_ORIGIN followed by `/callback` as an exact redirect URL in the developer portal. For live apps, HTTPS is mandatory and the receiving-wallet owner must approve wallet registration and any reporting scopes. For local sandbox loopback only, ALLOW_INSECURE_LOCALHOST may be true. Do not commit `.env`.
-
-## Run
+## Run after configuration
 
 ```sh
 npm start
 # Open http://localhost:3001
 ```
 
-The browser loads public/app.js and calls only same-origin /api endpoints. Login is a top-level navigation to /login. The backend exchanges the Smartbook authorization code and replaces the browser session. public/app.js obtains a CSRF token from /api/me and includes it on checkout/logout mutations. Payment JSON is rendered with textContent, not innerHTML; checkout images accept only PNG data URLs.
-
-Host the frontend and backend on one HTTPS origin in production. The backend serves only three allowlisted static files, which avoids arbitrary path serving. Its CSP allows same-origin scripts/styles, PNG data images and no framing. If replacing the UI, preserve these boundaries and do not move SDK credentials into app.js.
-
-## Check the integration
-
-1. Start the backend and open the frontend/native app.
-2. Choose Login with Smartbook, enter your account email and approve the app-specific SmartARC in Smartbook.
-3. Create the fixed LKR 10.00 demo checkout. Sandbox mode does not move real money; simulate an outcome from the developer console/API playground or scan the sandbox SmartARC through Smartbook → Settings → Developer → Sandbox Pay.
-4. Refresh payment status. For live mode, the customer reviews and approves the payment in Smartbook; fulfill only after authenticated succeeded status.
-5. Test duplicate submissions, cancelled/expired login, wrong return URI, missing scopes and expired sessions.
-
-`npm test` exercises the dependency-free backend store. It does not certify device behavior or a hosted live transfer. [Production acceptance](docs/PRODUCTION.md) lists the required build/device/hosted checks.
+Open http://localhost:3001. The Node backend listens on port 3001 and serves the HTML client directly.
 
 ## Documentation
 
-- [Configuration reference](docs/CONFIGURATION.md)
-- [Platform setup and build](docs/PLATFORM.md)
-- [Architecture, security and production deployment](docs/PRODUCTION.md)
-- [Backend API contract](docs/API.md)
+- [Clone-to-run setup](docs/SETUP.md)
+- [Every .env variable and callback mapping](docs/CONFIGURATION.md)
+- [Platform prerequisites and build](docs/PLATFORM.md)
+- [Architecture, security and production acceptance](docs/PRODUCTION.md)
+- [Sample backend API](docs/API.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [SDK/API reference](docs/DEVELOPER_GUIDE.md)
+- [Smartbook SDK/API guide](docs/DEVELOPER_GUIDE.md)
 - [Security policy](SECURITY.md)
 
-The backend's one-order-per-session demo must be replaced by your durable, authorized order model before a commerce launch. Session state must use production Redis. App signing and Universal Links/App Links are configured by the repository owner.
-
-## Integration diagram
+## Integration flow
 
 ```mermaid
 sequenceDiagram
-  participant A0 as Your app
-  participant A1 as Your backend
-  participant A2 as Smartbook
-  participant A3 as User
-  A0->>A1: Begin sign-in
-  A1->>A2: Redirect with state + PKCE
-  A2->>A3: Choose optional shared fields
-  A3->>A2: Approve in Smartbook
-  A2->>A1: Return one-use code
-  A1->>A2: Exchange code and read userinfo
-  A1->>A0: Create your session
+  participant App as Your app
+  participant Backend as Your backend
+  participant Smartbook as Smartbook
+  participant User as User
+  App->>Backend: Begin sign-in
+  Backend->>Smartbook: Redirect with state and PKCE
+  Smartbook->>User: Review optional sharing fields
+  User->>Smartbook: Approve sign-in
+  Smartbook->>Backend: Return one-use authorization code
+  Backend->>Smartbook: Exchange code and read userinfo
+  Backend->>App: Create your application session
 ```
 
+Sign-in is free. Users can choose optional name, email and verified fields; avatar is always shared. SmarteePay charges 3%, deducted from the recipient. For the demo LKR 10.00 order (1000 minor units), the recipient gets 970 and the fee is 30 minor units.
 
-Sign-in is free. SmarteePay costs 3% per transaction, deducted from the recipient. The optional user-selected identity claims are name, email and verified status; avatar is always shared.
+Use **Settings → Developer → Sandbox Pay** for sandbox SmartARC mock payments, or simulate in the developer console/API playground. For live payments, the payer uses **Smartbook → left drawer → SmarteePay**. Fulfill only after your backend reads authenticated `succeeded` status; a QR scan or app return alone is not proof of payment.
 
-## Server-only wallet reporting
-
-After requesting and obtaining the receiving owner's balance/history permissions:
+## Validation and optional reports
 
 ```sh
+npm test
+npm run test:integration
+# Backend operator only, with approved payment-app reporting scopes:
 npm run wallet:report
 npm run wallet:report -- all
 ```
 
-The second command additionally requires wallet:transactions:all. This CLI is for the merchant/backend operator; do not expose these reports to arbitrary signed-in customers. Protect any stored financial exports with your own access/retention policy. Sandbox credentials return only mock-wallet data.
+The first test checks one-use storage. The integration test uses a synthetic local provider and does not charge a real wallet. Full history needs `wallet:transactions:all` as well as `wallet:transactions`; live reports need explicit receiving-owner consent. Protect financial data and do not expose the operator script as a public customer endpoint.
 
-After installing the npm packages, run `npm run test:integration` for the sample backend. It uses a local synthetic provider fixture to test SDK imports, PKCE/state, CSRF, server-owned prices, idempotency and mobile handoff. It does not substitute for a real Smartbook phone/hosted checkout test.
-
-## Separate product apps and payment scanning
-
-Create two applications in the console: **Sign in with Smartbook** for identity, and **SmarteePay** for checkout and optional wallet reporting. Use the same sandbox/live mode for both in this sample. Configure `SMARTBOOK_AUTH_APP_ID` / `SMARTBOOK_AUTH_APP_SECRET` and `SMARTEEPAY_APP_ID` / `SMARTEEPAY_APP_SECRET` separately on the backend. Auth apps do not need a receiving wallet or payment permissions. Register the callback only on the auth app.
-
-For a live checkout, display the returned `qr_data_url` without modifying the SmartARC image. The payer opens **Smartbook → left drawer → SmarteePay → Scan SmartARC code**, scans, reviews the merchant and amount, and explicitly approves. Confirm success through your backend before fulfillment. Sandbox payments use isolated mock wallets and console simulations; scanning must never debit a real wallet for a sandbox payment.
+Before commerce deployment, replace the demo's one-order-per-session flow with durable authorized orders, use production Redis and HTTPS, configure native signing/app links where applicable, and complete the production acceptance checks. See [PRODUCTION.md](docs/PRODUCTION.md).
